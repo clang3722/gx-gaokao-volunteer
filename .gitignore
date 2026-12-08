@@ -5,3 +5,4 @@ android/build/
 android/app/build/
 gaokao_tmp.db
 *.db
+android/local.properties
