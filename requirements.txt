@@ -1,0 +1,4 @@
+# Author: clang (LanMay Studio · 岚芒工作室)
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pandas>=2.0
