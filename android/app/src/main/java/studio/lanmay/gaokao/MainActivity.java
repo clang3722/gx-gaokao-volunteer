@@ -2,108 +2,114 @@
 package studio.lanmay.gaokao;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
-import android.content.SharedPreferences;
+import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
-import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
-import android.widget.Toast;
+import android.widget.TextView;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.zip.GZIPInputStream;
 
 public class MainActivity extends Activity {
-    private static final String PREF = "gaokao";
-    private static final String KEY_URL = "server_url";
 
     private WebView web;
-    private SharedPreferences prefs;
+    private ApiServer server;
+    private SQLiteDatabase db;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences(PREF, MODE_PRIVATE);
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                view.loadUrl(url);
-                return true;
-            }
-        });
-
+        s.setAllowFileAccess(true);
+        web.setWebViewClient(new WebViewClient());
         setContentView(web, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        String url = prefs.getString(KEY_URL, "");
-        if (url == null || url.isEmpty()) {
-            askServer();
-        } else {
-            load(url);
-        }
-    }
-
-    private void load(String url) {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            url = "http://" + url;
-        }
-        web.loadUrl(url);
-    }
-
-    private void askServer() {
-        final EditText input = new EditText(this);
-        input.setHint("例如 192.168.1.5:8787");
-        input.setText(prefs.getString(KEY_URL, ""));
-
-        new AlertDialog.Builder(this)
-                .setTitle("填服务器地址")
-                .setMessage("填电脑跑网站时的地址，手机要和电脑在同一局域网")
-                .setView(input)
-                .setCancelable(false)
-                .setPositiveButton("连接", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int w) {
-                        String v = input.getText().toString().trim();
-                        if (v.isEmpty()) {
-                            Toast.makeText(MainActivity.this, "地址不能为空", Toast.LENGTH_SHORT).show();
-                            askServer();
-                            return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File dbFile = new File(getFilesDir(), "gaokao.db");
+                    if (!dbFile.exists() || dbFile.length() < 1024 * 1024) {
+                        unzipDb(dbFile);
+                    }
+                    db = SQLiteDatabase.openDatabase(dbFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                    ApiServer.AssetsHolder.reader = new ApiServer.AssetsHolder.Reader() {
+                        @Override
+                        public byte[] read(String name) {
+                            return readAsset(name);
                         }
-                        prefs.edit().putString(KEY_URL, v).apply();
-                        load(v);
-                    }
-                })
-                .setNegativeButton("退出", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface d, int w) {
-                        finish();
-                    }
-                })
-                .show();
+                    };
+                    server = new ApiServer(db, 8787);
+                    server.start();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            web.loadUrl("http://127.0.0.1:8787/");
+                        }
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            showError(e);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private byte[] readAsset(String name) {
+        try {
+            InputStream in = getAssets().open(name);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            return bo.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void unzipDb(File out) throws Exception {
+        InputStream rawin = getAssets().open("gaokao.db.gz");
+        GZIPInputStream in = new GZIPInputStream(rawin, 65536);
+        FileOutputStream fo = new FileOutputStream(out);
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+        fo.close();
+        in.close();
+        rawin.close();
+    }
+
+    private void showError(Exception e) {
+        TextView tv = new TextView(this);
+        tv.setText("启动失败：" + e);
+        tv.setPadding(40, 120, 40, 40);
+        setContentView(tv);
     }
 
     @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_MENU) {
-            askServer();
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) {
-            web.goBack();
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
+    protected void onDestroy() {
+        if (server != null) server.stop();
+        if (db != null) db.close();
+        super.onDestroy();
     }
 }
