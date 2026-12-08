@@ -4,6 +4,10 @@
 
 作者：clang（LanMay Studio · 岚芒工作室）
 
+## 下载
+
+- 安卓版 APK：[Releases](https://github.com/clang3722/gx-gaokao-volunteer/releases/latest)（自带数据库，装上即用，不用连服务器）
+
 ## 功能
 
 - **智能选校**：输入分数自动换算全区位次，按院校优先 / 专业优先 / 职业优先三种方式筛选
@@ -70,9 +74,18 @@ Restart=always
 
 4. 上公网记得开 `GAOKAO_TOKEN`，别裸奔
 
-## 数据说明
+## 数据
 
-数据库不随仓库提供。需要用到的表：
+仓库根目录带了 `gaokao.db.gz`（约 34MB，解压后 240MB），解压就能用：
+
+```bash
+gunzip -k gaokao.db.gz
+GAOKAO_DB=./gaokao.db uvicorn app:app --port 8787
+```
+
+安卓版把这个库直接打进了安装包，不依赖服务器。
+
+需要用到的表：
 
 | 表 | 内容 |
 |---|---|

@@ -22,7 +22,7 @@ public class ApiServer extends NanoHTTPD {
         this.db = db;
     }
 
-    private JSONArray q(String sql, String... args) {
+    private JSONArray q(String sql, String... args) throws Exception {
         JSONArray arr = new JSONArray();
         Cursor c = null;
         try {
@@ -48,7 +48,7 @@ public class ApiServer extends NanoHTTPD {
         return arr;
     }
 
-    private JSONObject q1(String sql, String... args) {
+    private JSONObject q1(String sql, String... args) throws Exception {
         JSONArray a = q(sql, args);
         return a.length() > 0 ? a.optJSONObject(0) : null;
     }
@@ -67,7 +67,7 @@ public class ApiServer extends NanoHTTPD {
         try { return Integer.parseInt(p.getOrDefault(k, "" + def)); } catch (Exception e) { return def; }
     }
 
-    private int score2rank(int year, String ke, int score) {
+    private int score2rank(int year, String ke, int score) throws Exception {
         String col = (year == 2026) ? "分数" : "分数_i";
         String cnt = (year == 2026) ? "累计人数" : "累计_i";
         String table = (year == 2026) ? "rank_2026" : "clean_rank";
@@ -170,7 +170,7 @@ public class ApiServer extends NanoHTTPD {
 
     // ---------------- 各接口 ----------------
 
-    private JSONObject stats() {
+    private JSONObject stats() throws Exception {
         JSONObject a = q1("select count(*) c, sum(case when \"最低位次1\" is not null then 1 else 0 end) r25, " +
                 "sum(case when \"最低位次2\" is not null then 1 else 0 end) r24, " +
                 "sum(case when \"最低位次3\" is not null then 1 else 0 end) r23 from algo_master");
@@ -186,14 +186,14 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONArray provinces() {
+    private JSONArray provinces() throws Exception {
         JSONArray arr = new JSONArray();
         JSONArray rows = q("select distinct 所在省 from colleges where 所在省 is not null and trim(所在省)<>'' order by 所在省");
         for (int i = 0; i < rows.length(); i++) arr.put(rows.optJSONObject(i).optString("所在省"));
         return arr;
     }
 
-    private JSONObject score2rankApi(Map<String, String> p) {
+    private JSONObject score2rankApi(Map<String, String> p) throws Exception {
         int year = i(p, "year", 2025);
         String ke = s(p, "ke", "物理类");
         int score = i(p, "score", 0);
@@ -203,7 +203,7 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONObject filter(Map<String, String> p) {
+    private JSONObject filter(Map<String, String> p) throws Exception {
         String ke = s(p, "ke", "物理");
         int score = i(p, "score", 0);
         int rank = i(p, "rank", 0);
@@ -309,7 +309,7 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONObject recommend(Map<String, String> p) {
+    private JSONObject recommend(Map<String, String> p) throws Exception {
         int rank = i(p, "rank", 0);
         JSONObject f = filter(p);
         JSONArray items = f.optJSONArray("items");
@@ -331,7 +331,7 @@ public class ApiServer extends NanoHTTPD {
         return res;
     }
 
-    private JSONObject rank(Map<String, String> p) {
+    private JSONObject rank(Map<String, String> p) throws Exception {
         int year = i(p, "year", 2025);
         String ke = s(p, "ke", "物理类");
         int score = i(p, "score", 0);
@@ -357,7 +357,7 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONObject colleges(Map<String, String> p) {
+    private JSONObject colleges(Map<String, String> p) throws Exception {
         StringBuilder w = new StringBuilder("1=1");
         java.util.List<String> a = new java.util.ArrayList<>();
         String name = p.getOrDefault("name", "");
@@ -386,7 +386,7 @@ public class ApiServer extends NanoHTTPD {
         return arr;
     }
 
-    private JSONObject collegeDetail(String name) {
+    private JSONObject collegeDetail(String name) throws Exception {
         JSONObject info = q1("select * from colleges where 院校名称=?", name);
         JSONArray progs = q("select 专业名称, 专业组名称, 选科要求, 计划人数, \"最低分1\",\"最低位次1\",\"最低分2\",\"最低位次2\",\"最低分3\",\"最低位次3\" from algo_master where 院校名称=? limit 300", name);
         JSONObject o = new JSONObject();
@@ -394,7 +394,7 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONObject majors(Map<String, String> p) {
+    private JSONObject majors(Map<String, String> p) throws Exception {
         StringBuilder w = new StringBuilder("1=1");
         java.util.List<String> a = new java.util.ArrayList<>();
         String name = p.getOrDefault("name", "");
@@ -410,7 +410,7 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONObject trend(Map<String, String> p) {
+    private JSONObject trend(Map<String, String> p) throws Exception {
         String name = p.getOrDefault("name", "");
         JSONArray rows = q("select 专业名称, \"最低分1\" s25,\"最低位次1\" r25,\"最低分2\" s24,\"最低位次2\" r24,\"最低分3\" s23,\"最低位次3\" r23 from algo_master where 院校名称=?", name);
         JSONObject o = new JSONObject();
@@ -418,7 +418,7 @@ public class ApiServer extends NanoHTTPD {
         return o;
     }
 
-    private JSONObject majorDetail(Map<String, String> p) {
+    private JSONObject majorDetail(Map<String, String> p) throws Exception {
         String name = p.getOrDefault("name", "");
         JSONObject info = q1("select * from majors where 专业名称=?", name);
         JSONArray schools = q("select 院校名称,所在省,院校标签,\"最低分1\",\"最低位次1\",\"最低分2\",\"最低位次2\",\"最低分3\",\"最低位次3\" from algo_master where 专业名称=? order by coalesce(\"最低位次1\",999999) limit 60", name);
