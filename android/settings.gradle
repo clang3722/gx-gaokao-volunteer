@@ -1,0 +1,3 @@
+// Author: clang (LanMay Studio · 岚芒工作室)
+rootProject.name = "GaokaoVolunteer"
+include ':app'
