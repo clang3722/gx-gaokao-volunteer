@@ -144,6 +144,8 @@ public class ApiServer extends NanoHTTPD {
 
     private Response staticFile(String path) {
         if (path.equals("/") || path.isEmpty()) path = "/index.html";
+        // index.html 里引用的是 /static/xxx，映射到 assets/app/xxx
+        if (path.startsWith("/static/")) path = path.substring("/static".length());
         String asset = "app" + path;
         try {
             // 由 MainActivity 注入的 assets 读取器替代

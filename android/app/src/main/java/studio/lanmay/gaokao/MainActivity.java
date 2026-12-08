@@ -44,7 +44,11 @@ public class MainActivity extends Activity {
                 try {
                     File dbFile = new File(getFilesDir(), "gaokao.db");
                     if (!dbFile.exists() || dbFile.length() < 1024 * 1024) {
-                        unzipDb(dbFile);
+                        if (assetExists("gaokao.db.gz")) {
+                            unzipDb(dbFile);
+                        } else {
+                            copyAsset("gaokao.db", dbFile);
+                        }
                     }
                     db = SQLiteDatabase.openDatabase(dbFile.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
                     ApiServer.AssetsHolder.reader = new ApiServer.AssetsHolder.Reader() {
@@ -85,6 +89,25 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private boolean assetExists(String name) {
+        try {
+            getAssets().open(name).close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void copyAsset(String name, File out) throws Exception {
+        InputStream in = getAssets().open(name);
+        FileOutputStream fo = new FileOutputStream(out);
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+        fo.close();
+        in.close();
     }
 
     private void unzipDb(File out) throws Exception {
